@@ -1,0 +1,154 @@
+// Prisma schema for the couple chat server
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum CoupleStatus {
+  PENDING
+  ACTIVE
+}
+
+enum MemberRole {
+  A
+  B
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  VIDEO
+  AUDIO
+}
+
+enum MediaType {
+  IMAGE
+  VIDEO
+}
+
+enum RewardKind {
+  THEME
+  STICKER
+  VIRTUAL_ITEM
+}
+
+model User {
+  id           Int       @id @default(autoincrement())
+  email        String    @unique
+  passwordHash String
+  displayName  String
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  messages     Message[]
+  uploads      Media[]    @relation("UserUploads")
+  memberOf     CoupleMember[]
+}
+
+model Couple {
+  id         Int            @id @default(autoincrement())
+  pairCode   String         @unique
+  status     CoupleStatus
+  createdAt  DateTime       @default(now())
+
+  members    CoupleMember[]
+  messages   Message[]
+  anniversaries Anniversary[]
+  media       Media[]
+  wallet      PointWallet?
+}
+
+model CoupleMember {
+  id       Int        @id @default(autoincrement())
+  coupleId Int
+  userId   Int
+  role     MemberRole
+
+  couple   Couple     @relation(fields: [coupleId], references: [id])
+  user     User       @relation(fields: [userId], references: [id])
+
+  @@unique([coupleId, userId])
+}
+
+model Message {
+  id        Int        @id @default(autoincrement())
+  coupleId  Int
+  senderId  Int
+  type      MessageType
+  content   String?
+  mediaUrl  String?
+  createdAt DateTime    @default(now())
+
+  couple    Couple     @relation(fields: [coupleId], references: [id])
+  sender    User       @relation(fields: [senderId], references: [id])
+}
+
+model Anniversary {
+  id           Int       @id @default(autoincrement())
+  coupleId     Int
+  title        String
+  date         DateTime
+  repeatAnnual Boolean
+  createdAt    DateTime  @default(now())
+
+  couple       Couple    @relation(fields: [coupleId], references: [id])
+}
+
+model Media {
+  id         Int       @id @default(autoincrement())
+  coupleId   Int
+  uploaderId Int
+  type       MediaType
+  url        String
+  thumbUrl   String
+  createdAt  DateTime  @default(now())
+
+  couple     Couple    @relation(fields: [coupleId], references: [id])
+  uploader   User      @relation("UserUploads", fields: [uploaderId], references: [id])
+}
+
+model PointWallet {
+  id        Int        @id @default(autoincrement())
+  coupleId  Int        @unique
+  balance   Int        @default(0)
+  updatedAt DateTime   @updatedAt
+
+  couple    Couple     @relation(fields: [coupleId], references: [id])
+  logs      PointLog[]
+  redemptions Redemption[]
+}
+
+model PointLog {
+  id        Int       @id @default(autoincrement())
+  walletId  Int
+  delta     Int
+  reason    String
+  createdAt DateTime  @default(now())
+
+  wallet    PointWallet @relation(fields: [walletId], references: [id])
+}
+
+model Reward {
+  id     Int        @id @default(autoincrement())
+  title  String
+  cost   Int
+  kind   RewardKind
+  active Boolean
+
+  redemptions Redemption[]
+}
+
+model Redemption {
+  id        Int       @id @default(autoincrement())
+  walletId  Int
+  rewardId  Int
+  createdAt DateTime  @default(now())
+
+  wallet    PointWallet @relation(fields: [walletId], references: [id])
+  reward    Reward      @relation(fields: [rewardId], references: [id])
+}
